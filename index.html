@@ -4851,7 +4851,11 @@ function generarPDF(year,month){
     if(e.costo_id){const k=allEntries.find(x=>x.id===e.costo_id);if(k){valor=Number(k.amount);det=k.note||'';}}
     else if(e.costo_gen_id){const k=allGenerales.find(x=>x.id===e.costo_gen_id);if(k){valor=Number(k.monto);det=k.nota||'';}}
     if(e.rodeo_id||String(e.tipo||'').toUpperCase()==='RODEO'){
-      rowsMes.push({fecha:e.fecha,horse:'—',tipo:'RODEO',det:(e.horse||'')+(e.descripcion?' · '+e.descripcion:''),valor:null});
+      const rod=allRodeos.find(r=>r.id===e.rodeo_id)||allRodeos.find(r=>r.nombre===e.horse&&r.fecha===e.fecha);
+      // costo total del rodeo: solo en su primer día (para no duplicar en rodeos de 2 días)
+      let rv=null;
+      if(rod&&rod.fecha===e.fecha){rv=allRodeosCostos.filter(k=>k.rodeo_id===rod.id).reduce((s,k)=>s+Number(k.monto),0)||null;}
+      rowsMes.push({fecha:e.fecha,horse:'—',tipo:'RODEO',det:(e.horse||'')+(e.descripcion?' · '+e.descripcion:''),valor:rv});
       return;
     }
     rowsMes.push({fecha:e.fecha,horse:e.horse||'',tipo:e.tipo||'',det,valor});
