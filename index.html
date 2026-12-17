@@ -4750,11 +4750,11 @@ function generarPDF(year,month){
   sectionHeader('Caballos');
   // summary chips row
   doc.setFillColor(...CREAM);doc.setDrawColor(...GOLD);doc.setLineWidth(0.3);
-  doc.roundedRect(ML,y-3,40,9,1.5,1.5,'FD');doc.roundedRect(ML+45,y-3,40,9,1.5,1.5,'FD');
+  doc.roundedRect(ML,y-3,50,9,1.5,1.5,'FD');
   doc.setFontSize(8);doc.setTextColor(...SOFT);doc.setFont('helvetica','bold');
-  doc.text('ACTIVOS',ML+3,y);doc.text('INACTIVOS',ML+48,y);
+  doc.text('CABALLOS ACTIVOS',ML+3,y);
   doc.setFontSize(12);doc.setTextColor(...INK);
-  doc.text(String(activos.length),ML+3,y+4.5);doc.text(String(inactivos.length),ML+48,y+4.5);
+  doc.text(String(activos.length),ML+3,y+4.5);
   y+=13;
   if(Object.keys(estados).length){
     subLabel('Caballos por estado');
@@ -4819,24 +4819,50 @@ function generarPDF(year,month){
   }
 
   // ===== SECCIÓN 4: CALENDARIO =====
-  sectionHeader('Calendario — '+MESES_F[month-1]+' '+year);
-  const evMes=allEvents.filter(e=>{const d=new Date(e.fecha+'T12:00:00');return d.getMonth()===(month-1)&&d.getFullYear()===year;}).sort((a,b)=>new Date(a.fecha)-new Date(b.fecha));
-  if(!evMes.length)emptyLine();
+  sectionHeader('Detalle del mes — '+MESES_F[month-1]+' '+year);
+  // Detalle cronológico del mes: eventos ocurridos + gastos (sin recordatorios futuros)
+  const rowsMes=[];
+  allEvents.forEach(e=>{
+    if(e.recordatorio)return;
+    const d=new Date(e.fecha+'T12:00:00');
+    if(d.getMonth()!==(month-1)||d.getFullYear()!==year)return;
+    let valor=null,det=e.descripcion||'';
+    if(e.costo_id){const k=allEntries.find(x=>x.id===e.costo_id);if(k){valor=Number(k.amount);det=k.note||'';}}
+    else if(e.costo_gen_id){const k=allGenerales.find(x=>x.id===e.costo_gen_id);if(k){valor=Number(k.monto);det=k.nota||'';}}
+    rowsMes.push({fecha:e.fecha,horse:e.horse||'',tipo:e.tipo||'',det,valor});
+  });
+  // Gastos del mes que no tienen evento (ingresados antes, sin fecha)
+  allEntries.filter(k=>k.year===year&&k.month===month&&!allEvents.some(e=>e.costo_id===k.id))
+    .forEach(k=>rowsMes.push({fecha:null,horse:k.horse,tipo:(k.cat||'').toUpperCase(),det:k.note||'',valor:Number(k.amount)}));
+  allGenerales.filter(k=>k.year===year&&k.month===month&&!allEvents.some(e=>e.costo_gen_id===k.id))
+    .forEach(k=>rowsMes.push({fecha:null,horse:'GENERAL',tipo:(k.categoria||'').toUpperCase(),det:k.nota||'',valor:Number(k.monto)}));
+  rowsMes.sort((a,b)=>(a.fecha||'9999')<(b.fecha||'9999')?-1:(a.fecha||'9999')>(b.fecha||'9999')?1:0);
+  if(!rowsMes.length)emptyLine();
   else{
     doc.setFillColor(...CREAM);doc.setDrawColor(...GOLD);doc.setLineWidth(0.3);
     doc.roundedRect(ML,y-4,CW,7,1,1,'FD');
     doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.setTextColor(...SOFT);
-    doc.text('FECHA',ML+2,y+0.5);doc.text('CABALLO',ML+30,y+0.5);doc.text('TIPO',ML+72,y+0.5);doc.text('DESCRIPCIÓN',ML+112,y+0.5);y+=8;
-    doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(40,38,35);
-    evMes.forEach((ev,i)=>{
+    doc.text('FECHA',ML+2,y+0.5);doc.text('CABALLO',ML+24,y+0.5);doc.text('TIPO',ML+60,y+0.5);doc.text('DETALLE',ML+104,y+0.5);doc.text('VALOR',PW-MR-2,y+0.5,{align:'right'});y+=8;
+    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(40,38,35);
+    let totMes=0;
+    rowsMes.forEach((r,i)=>{
       checkY(6);
       if(i%2===1){doc.setFillColor(250,247,240);doc.rect(ML,y-3.6,CW,5.4,'F');}
-      doc.text(new Date(ev.fecha+'T12:00:00').toLocaleDateString('es-CL'),ML+2,y);
-      doc.text(ev.horse.substring(0,16),ML+30,y);
-      doc.text(ev.tipo.substring(0,18),ML+72,y);
-      doc.text((ev.descripcion||'').substring(0,34),ML+112,y);
+      doc.text(r.fecha?new Date(r.fecha+'T12:00:00').toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit'}):'s/f',ML+2,y);
+      doc.text(String(r.horse).substring(0,17),ML+24,y);
+      doc.text(String(r.tipo).substring(0,22),ML+60,y);
+      doc.text(String(r.det).substring(0,26),ML+104,y);
+      if(r.valor){doc.text(clpP(r.valor),PW-MR-2,y,{align:'right'});totMes+=r.valor;}
       y+=5.4;
     });
+    if(totMes){
+      checkY(7);
+      doc.setDrawColor(...GOLD);doc.setLineWidth(0.3);doc.line(ML,y-2.5,PW-MR,y-2.5);
+      doc.setFont('helvetica','bold');doc.setTextColor(...WOOD);
+      doc.text('Total del mes',ML+2,y+1.5);doc.text(clpP(totMes),PW-MR-2,y+1.5,{align:'right'});
+      y+=6;
+    }
+    doc.setFont('helvetica','normal');
     y+=3;
   }
 
