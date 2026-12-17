@@ -4504,12 +4504,12 @@ function renderRodeosForYear(year){
       <span class="cat-name">${c.categoria}</span>
       <span class="cat-val">${clp(c.monto)}</span>
       <span class="cat-note">${c.nota||''}</span>
-      ${isAdmin?`<button class="cat-del" onclick="deleteRodeoCostoAndRefresh(${c.id},${rodeo.id},${year})">×</button>`:''}
+      ${canEdit?`<button class="cat-del" onclick="deleteRodeoCostoAndRefresh(${c.id},${rodeo.id},${year})">×</button>`:''}
     </div>`).join('');
-    const addBtn=isAdmin?`<div style="padding:4px 24px 6px;border-top:1px solid var(--border);background:#f0f4fb">
+    const addBtn=canEdit?`<div style="padding:4px 24px 6px;border-top:1px solid var(--border);background:#f0f4fb">
       <button onclick="openRodeoGastoModal(${rodeo.id},'${rsid}')" style="height:20px;padding:0 10px;font-size:9px;font-weight:600;border-radius:4px;border:1px solid var(--accent);background:var(--accent-light);color:var(--accent);cursor:pointer">+ Agregar gasto</button>
     </div>`:'';
-    const delBtn=isAdmin?`<button onclick="deleteRodeoAndRefresh(${rodeo.id},${year})" style="background:none;border:none;cursor:pointer;color:#ccc;font-size:14px;padding:2px 6px">×</button>`:'';
+    const delBtn=canEdit?`<button onclick="deleteRodeoAndRefresh(${rodeo.id},${year})" style="background:none;border:none;cursor:pointer;color:#ccc;font-size:14px;padding:2px 6px">×</button>`:'';
     return `<div class="exp-h-block" id="rbi${rsid}">
       <div class="exp-horse-hdr" onclick="tog('rbhi${rsid}','rbdi${rsid}','rbai${rsid}')">
         <div><span class="exp-horse-name">${rodeo.nombre}</span><span style="font-size:10px;color:var(--text-soft);margin-left:8px">${fecha}</span></div>
