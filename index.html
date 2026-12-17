@@ -959,9 +959,9 @@ function startApp(){
   hideSplash();
   document.getElementById('login-screen').style.display='none';
   const badge=document.getElementById('user-badge');
-  const badgeLabel=isAdmin?'<i class="ti ti-pencil" style="font-size:10px;vertical-align:-2px"></i> '+( currentUser?.email?.split('@')[0]||'Admin'):'<i class="ti ti-eye" style="font-size:10px;vertical-align:-2px"></i> '+( currentUser?.email?.split('@')[0]||'Invitado');
+  const badgeLabel=canEdit?'<i class="ti ti-pencil" style="font-size:10px;vertical-align:-2px"></i> '+( currentUser?.email?.split('@')[0]||'Admin'):'<i class="ti ti-eye" style="font-size:10px;vertical-align:-2px"></i> '+( currentUser?.email?.split('@')[0]||'Invitado');
   badge.innerHTML=badgeLabel;
-  badge.className=isAdmin?'user-badge':'user-badge readonly';
+  badge.className=canEdit?'user-badge':'user-badge readonly';
   badge.title='Opciones de usuario';
   const hc=document.getElementById('header-criadero');if(hc)hc.textContent=userCriadero||'';
   const ddEmail=document.getElementById('user-dropdown-email');if(ddEmail)ddEmail.innerHTML=(userCriadero?'<div style="color:var(--ink);font-size:12px">'+userCriadero+'</div>':'')+(currentUser?.email||'');
@@ -2201,7 +2201,7 @@ function renderCaballos(){
   });
   const EB={'Potrillo/Potranca':'#f0e4c8','Manso de montura':'#fdf0dc','Topeando':'#fde8d0','Corriendo en la casa':'#e0f0e8','Corriendo':'#d8ecdc','Reproducción':'#e2ecf8'};
   const ET={'Potrillo/Potranca':'#8a6d2f','Manso de montura':'#a06820','Topeando':'#b05e18','Corriendo en la casa':'#2a7a50','Corriendo':'#1a7a4a','Reproducción':'#2b5fa6'};
-  const cols=isAdmin?11:10;
+  const cols=(canEdit&&!isSubuser)?11:10;
   const th=t=>`<th style="padding:6px 8px;font-size:9.5px;color:var(--text-soft);text-transform:uppercase;letter-spacing:0.5px;border-bottom:2px solid var(--gold);text-align:left;white-space:nowrap">${t}</th>`;
   let html='<div style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table class="horses-table" style="border-collapse:collapse;width:100%;min-width:680px">';
   const bulkBar=selectedHorses.size?`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--cream);border:1.5px solid var(--gold);border-radius:10px;padding:8px 12px;margin-bottom:10px">
@@ -2229,7 +2229,7 @@ function renderCaballos(){
     const inactive=h.activo===false;
     const padre=(h.padre)||(geo.padre||'');
     const madre=(h.madre)||(geo.madre||'');
-    const reactivateBtn=isAdmin&&inactive?`<button style="margin-bottom:6px;font-size:10px;padding:2px 8px;border-radius:4px;border:1px solid var(--border);background:#fff;cursor:pointer" onclick="reactivateHorse('${h.nombre.replace(/'/g,"\\'")}',${h.id})">Reactivar</button>`:'';
+    const reactivateBtn=canEdit&&!isSubuser&&inactive?`<button style="margin-bottom:6px;font-size:10px;padding:2px 8px;border-radius:4px;border:1px solid var(--border);background:#fff;cursor:pointer" onclick="reactivateHorse('${h.nombre.replace(/'/g,"\\'")}',${h.id})">Reactivar</button>`:'';
     const td='padding:5px 8px;font-size:10.5px;color:var(--text);border-bottom:1px solid var(--border);white-space:nowrap';
     const isOpen=expandedHorses.has(h.id);
     const isEdit=editingHorses.has(h.id);
@@ -2507,7 +2507,7 @@ function setMainPhoto(sid, src, nombre){
   const horseImgs=document.querySelector('#det-'+sid+' .horse-imgs');
   // Remove old buttons
   ['orig-btn-','del-photo-btn-','set-principal-btn-'].forEach(p=>{const el=document.getElementById(p+sid);if(el)el.remove();});
-  if(isAdmin){
+  if(canEdit){
     // Set as principal button
     const currentPrincipal=getHorseImg(nombre||'');
     if(src!==currentPrincipal){
@@ -4195,7 +4195,7 @@ async function saveRodeoCosto(rodeoId, cat, inputId, noteId){
       const div=document.createElement('div');
       div.id='rrc'+e.id;
       div.style.cssText='display:flex;align-items:center;gap:8px;padding:2px 0;border-bottom:1px solid var(--border);font-size:10px;';
-      div.innerHTML=`<span style="flex:1;color:var(--text-soft)">${e.nota||'—'}</span><span style="font-weight:500">${clp(e.monto)}</span>${isAdmin?`<button onclick="deleteRodeoCosto(${e.id},${rodeoId})" style="background:none;border:none;cursor:pointer;color:#ccc;font-size:11px">×</button>`:''}`;
+      div.innerHTML=`<span style="flex:1;color:var(--text-soft)">${e.nota||'—'}</span><span style="font-weight:500">${clp(e.monto)}</span>${canEdit?`<button onclick="deleteRodeoCosto(${e.id},${rodeoId})" style="background:none;border:none;cursor:pointer;color:#ccc;font-size:11px">×</button>`:''}`;
       rowsEl.insertBefore(div, rowsEl.firstChild);
     }
     // Update rodeo total
@@ -4253,10 +4253,10 @@ function renderRodeos(){
           const existingRows=catCostos.map(c=>`<div id="rc${c.id}" style="display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid var(--border);font-size:11px;">
             <span style="flex:1;color:var(--text-soft)">${c.nota||'—'}</span>
             <span style="font-weight:500">${clp(c.monto)}</span>
-            ${isAdmin?`<button onclick="deleteRodeoCosto(${c.id},${rodeo.id})" style="background:none;border:none;cursor:pointer;color:#ccc;font-size:12px">×</button>`:''}
+            ${canEdit?`<button onclick="deleteRodeoCosto(${c.id},${rodeo.id})" style="background:none;border:none;cursor:pointer;color:#ccc;font-size:12px">×</button>`:''}
           </div>`).join('');
 
-          const addRow=isAdmin?`<div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap">
+          const addRow=canEdit?`<div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap">
             <input type="number" id="${cid}" placeholder="Monto" style="width:100px;height:26px;padding:0 6px;font-size:11px;border:1px solid var(--border);border-radius:4px">
             <input type="text" id="${nid}" placeholder="Nota" style="flex:1;min-width:80px;height:26px;padding:0 6px;font-size:11px;border:1px solid var(--border);border-radius:4px">
             <button onclick="saveRodeoCosto(${rodeo.id},'${cat}','${cid}','${nid}')" style="height:26px;padding:0 10px;font-size:11px;font-weight:600;border-radius:4px;border:none;background:var(--accent);color:#fff;cursor:pointer">✓</button>
@@ -4272,7 +4272,7 @@ function renderRodeos(){
           </div>`;
         }).join('');
 
-        const delBtn=isAdmin?`<button onclick="deleteRodeo(${rodeo.id})" style="background:none;border:none;cursor:pointer;color:#ccc;font-size:15px;padding:2px 6px">×</button>`:'';
+        const delBtn=canEdit?`<button onclick="deleteRodeo(${rodeo.id})" style="background:none;border:none;cursor:pointer;color:#ccc;font-size:15px;padding:2px 6px">×</button>`:'';
 
         return `<div class="exp-h-block" id="rb${rsid}">
           <div class="exp-h-hdr" onclick="tog('rbh${rsid}','rbd${rsid}','rba${rsid}')">
@@ -5430,7 +5430,7 @@ function buildInvCategoria(titulo,tipo,year,items){
     else if(tipo==='alimento'){stockInfo=`<span style="font-size:10px;color:var(--text-soft)">${item.stock_sacos} sacos</span>`;usarBtn=canEdit?`<button onclick="openInvUso(${item.id})" style="font-size:9px;padding:2px 8px;border-radius:4px;border:1px solid var(--accent);background:var(--accent-light);color:var(--accent);cursor:pointer;margin-left:8px">Usar</button>`:'';}
     else if(tipo==='fardo'){stockInfo=`<span style="font-size:10px;color:var(--text-soft)">${item.stock_fardos} fardos</span>`;usarBtn=canEdit?`<button onclick="openInvUso(${item.id})" style="font-size:9px;padding:2px 8px;border-radius:4px;border:1px solid var(--accent);background:var(--accent-light);color:var(--accent);cursor:pointer;margin-left:8px">Usar</button>`:''; }
     const fechaCompra=item.fecha_compra?new Date(item.fecha_compra+'T12:00:00').toLocaleDateString('es-CL'):'';
-    const delBtn=isAdmin?`<button onclick="delInvItem(${item.id})" style="background:none;border:none;cursor:pointer;color:#ccc;font-size:12px;margin-left:4px">×</button>`:'';
+    const delBtn=canEdit?`<button onclick="delInvItem(${item.id})" style="background:none;border:none;cursor:pointer;color:#ccc;font-size:12px;margin-left:4px">×</button>`:'';
     return `<div style="display:flex;align-items:center;padding:6px 20px;border-bottom:1px solid var(--border);gap:8px;flex-wrap:wrap" id="invitem${item.id}"><span style="font-size:12px;font-weight:500;flex:1">${item.nombre}${fechaCompra?`<span style="font-size:9px;color:var(--text-soft);margin-left:6px"><i class="ti ti-calendar" style="font-size:9px;vertical-align:-1px"></i> ${fechaCompra}</span>`:''}</span><span style="font-size:11px;color:var(--accent)">${clp(item.precio)}</span>${stockInfo}${usarBtn}${delBtn}</div>`;
   }).join('');
   const addBtn=canEdit?`<div style="padding:6px 16px;border-top:1px solid var(--border)"><button onclick="openInvModal('${tipo}',${year})" style="height:24px;padding:0 12px;font-size:10px;font-weight:600;border-radius:4px;border:1px solid var(--accent);background:var(--accent-light);color:var(--accent);cursor:pointer">+ Agregar</button></div>`:'';
