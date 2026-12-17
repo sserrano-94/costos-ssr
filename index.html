@@ -4671,20 +4671,41 @@ async function deleteRodeoCostoAndRefresh(id, rodeoId, year){
 }
 
 // ===== EXPORT PDF =====
+let _pdfYear=new Date().getFullYear();
 async function exportPDFPrompt(){
-  const years=[...new Set([...allEntries.map(e=>e.year),...allGenerales.map(e=>e.year),...allRodeos.map(r=>r.year)])].sort((a,b)=>b-a);
-  const defaultYear=years[0]||new Date().getFullYear();
-  const inputYear=await mancosPrompt('Año del informe (disponibles: '+years.join(', ')+')',defaultYear);
-  if(!inputYear)return;
-  const year=+inputYear;
-  if(!year){toast('Año inválido','err');return;}
-  const MESES_N=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-  const defaultMonth=new Date().getMonth()+1;
-  const inputMonth=await mancosPrompt('Mes del informe (1-12). Ej: 1=Enero, 6=Junio, 12=Diciembre',defaultMonth);
-  if(!inputMonth)return;
-  const month=+inputMonth;
-  if(!month||month<1||month>12){toast('Mes inválido','err');return;}
-  generarPDF(year,month);
+  _pdfYear=new Date().getFullYear();
+  const old=document.getElementById('pdf-month-modal');if(old)old.remove();
+  const m=document.createElement('div');
+  m.id='pdf-month-modal';
+  m.style.cssText='position:fixed;inset:0;background:rgba(30,20,8,0.45);display:flex;align-items:center;justify-content:center;z-index:10000;padding:14px;box-sizing:border-box';
+  m.onclick=e=>{if(e.target===m)m.remove();};
+  document.body.appendChild(m);
+  renderPdfMonthModal();
+}
+function pdfChangeYear(d){_pdfYear+=d;renderPdfMonthModal();}
+function renderPdfMonthModal(){
+  const m=document.getElementById('pdf-month-modal');if(!m)return;
+  const MS=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  const now=new Date();
+  const btns=MS.map((n,i)=>{
+    const cur=_pdfYear===now.getFullYear()&&i===now.getMonth();
+    return `<button onclick="document.getElementById('pdf-month-modal').remove();generarPDF(${_pdfYear},${i+1})" style="height:40px;border-radius:8px;border:1.5px solid ${cur?'var(--wood-dark)':'var(--gold)'};background:${cur?'var(--wood)':'#fff'};color:${cur?'var(--cream)':'var(--wood)'};font-size:13px;font-weight:700;cursor:pointer">${n}</button>`;
+  }).join('');
+  m.innerHTML=`<div style="background:var(--cream);border-radius:12px;overflow:hidden;width:100%;max-width:330px;box-shadow:0 12px 40px rgba(61,43,15,0.35)">
+    <div style="background:var(--wood);padding:12px 16px;display:flex;align-items:center;justify-content:space-between">
+      <span style="font-size:13px;font-weight:700;color:var(--cream)"><i class="ti ti-file-text" style="font-size:14px;vertical-align:-2px"></i> Informe mensual</span>
+      <span onclick="document.getElementById('pdf-month-modal').remove()" style="cursor:pointer;color:var(--cream);font-size:18px;line-height:1">×</span>
+    </div>
+    <div style="padding:14px 16px">
+      <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:12px">
+        <button onclick="pdfChangeYear(-1)" style="height:26px;width:26px;border-radius:6px;border:1px solid var(--border);background:#fff;cursor:pointer">‹</button>
+        <span style="font-size:15px;font-weight:800;color:var(--ink);min-width:50px;text-align:center">${_pdfYear}</span>
+        <button onclick="pdfChangeYear(1)" style="height:26px;width:26px;border-radius:6px;border:1px solid var(--border);background:#fff;cursor:pointer">›</button>
+      </div>
+      <div style="font-size:11px;color:var(--text-soft);margin-bottom:8px;text-align:center">Elige el mes del informe</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:7px">${btns}</div>
+    </div>
+  </div>`;
 }
 
 function generarPDF(year,month){
