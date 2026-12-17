@@ -4850,6 +4850,10 @@ function generarPDF(year,month){
     let valor=null,det=e.descripcion||'';
     if(e.costo_id){const k=allEntries.find(x=>x.id===e.costo_id);if(k){valor=Number(k.amount);det=k.note||'';}}
     else if(e.costo_gen_id){const k=allGenerales.find(x=>x.id===e.costo_gen_id);if(k){valor=Number(k.monto);det=k.nota||'';}}
+    if(e.rodeo_id||String(e.tipo||'').toUpperCase()==='RODEO'){
+      rowsMes.push({fecha:e.fecha,horse:'—',tipo:'RODEO',det:(e.horse||'')+(e.descripcion?' · '+e.descripcion:''),valor:null});
+      return;
+    }
     rowsMes.push({fecha:e.fecha,horse:e.horse||'',tipo:e.tipo||'',det,valor});
   });
   // Gastos del mes que no tienen evento (ingresados antes, sin fecha)
@@ -4872,7 +4876,7 @@ function generarPDF(year,month){
       doc.text(r.fecha?new Date(r.fecha+'T12:00:00').toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit'}):'s/f',ML+2,y);
       doc.text(String(r.horse).substring(0,17),ML+24,y);
       doc.text(String(r.tipo).substring(0,22),ML+60,y);
-      doc.text(String(r.det).substring(0,26),ML+104,y);
+      doc.text(String(r.det).substring(0,30),ML+104,y);
       if(r.valor){doc.text(clpP(r.valor),PW-MR-2,y,{align:'right'});totMes+=r.valor;}
       y+=5.4;
     });
