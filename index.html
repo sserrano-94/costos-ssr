@@ -3750,6 +3750,11 @@ let resRodStatsNovOpen=false;
 let resRodYear=new Date().getFullYear();
 let resOpenRodeos=new Set();
 function resRodChangeYear(d){resRodYear+=d;renderResumen();}
+let resOpenSeries=new Set();
+function resToggleSerie(id){
+  if(resOpenSeries.has(id))resOpenSeries.delete(id);else resOpenSeries.add(id);
+  renderResumen();
+}
 function resToggleRodeo(id){
   if(resOpenRodeos.has(id)){resOpenRodeos.clear();}
   else{resOpenRodeos.clear();resOpenRodeos.add(id);}
@@ -3941,17 +3946,18 @@ function buildResRodeos(){
         <img src="${u}" loading="lazy" decoding="async" onclick="viewSerieFoto(${s.id},'${u}')" style="height:40px;width:40px;object-fit:cover;border-radius:4px;border:1.5px solid var(--gold);cursor:zoom-in">
       </span>`).join('')+(canEdit?`<span onclick="uploadSerieFoto(${s.id})" title="Agregar foto" style="display:inline-flex;height:20px;width:20px;border:1px dashed #e6dcc6;border-radius:50%;align-items:center;justify-content:center;cursor:pointer;color:#d3c5a6;background:transparent;margin:2px 2px 2px 4px;vertical-align:top;align-self:center"><i class="ti ti-plus" style="font-size:11px"></i></span>`:'');
       return `<div style="border:1.5px solid var(--gold);border-radius:8px;margin:8px 0;background:var(--surface);box-shadow:0 1px 3px rgba(61,43,15,0.08);overflow:hidden">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--cream);border-bottom:1px solid var(--gold);padding:6px 10px">
+        <div onclick="resToggleSerie(${s.id})" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--cream);${resOpenSeries.has(s.id)?'border-bottom:1px solid var(--gold);':''}padding:7px 10px">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0">
             <span style="font-size:12px;font-weight:800;color:var(--wood);text-transform:uppercase;letter-spacing:0.5px">${s.serie||'Serie'}</span>
             ${s.lugar?`<span style="background:var(--gold);border-radius:10px;padding:1px 9px;font-size:10px;font-weight:800;color:var(--ink)"><i class="ti ti-award" style="font-size:10px;vertical-align:-1px"></i> ${lugarOrdinal(s.lugar)}</span>`:''}
           </div>
-          ${canEdit?`<div style="display:flex;gap:10px;flex-shrink:0">
-            <span onclick="openSerieModal(${r.id},${s.id})" style="cursor:pointer;color:#b9a988" title="Editar"><i class="ti ti-pencil" style="font-size:13px"></i></span>
-            <span onclick="deleteSerie(${s.id})" style="cursor:pointer;color:var(--red)" title="Eliminar"><i class="ti ti-trash" style="font-size:13px"></i></span>
-          </div>`:''}
+          <div style="display:flex;gap:10px;flex-shrink:0;align-items:center">
+            ${canEdit&&resOpenSeries.has(s.id)?`<span onclick="event.stopPropagation();openSerieModal(${r.id},${s.id})" style="cursor:pointer;color:#b9a988" title="Editar"><i class="ti ti-pencil" style="font-size:13px"></i></span>
+            <span onclick="event.stopPropagation();deleteSerie(${s.id})" style="cursor:pointer;color:var(--red)" title="Eliminar"><i class="ti ti-trash" style="font-size:13px"></i></span>`:''}
+            <span style="font-size:10px;color:var(--wood);display:inline-block;transition:transform .2s;${resOpenSeries.has(s.id)?'transform:rotate(180deg)':''}">▼</span>
+          </div>
         </div>
-        <div style="padding:8px 10px">
+        <div style="padding:8px 10px;display:${resOpenSeries.has(s.id)?'block':'none'}">
           <div style="margin-bottom:7px">
             <span style="display:inline-flex;align-items:center;gap:6px;background:var(--cream);border:1px solid var(--gold);border-radius:12px;padding:3px 11px;font-size:11px;color:var(--ink);flex-wrap:wrap">
               <i class="ti ti-horse" style="font-size:12px;color:var(--wood)"></i>
@@ -3994,16 +4000,15 @@ function buildResRodeos(){
       <div class="exp-horse-hdr" onclick="resToggleRodeo(${r.id})" style="gap:8px">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0;flex:1;overflow:hidden">
           <span class="exp-horse-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0"><i class="ti ti-trophy" style="font-size:13px;vertical-align:-2px;color:var(--wood)"></i> ${r.nombre}</span>
-          ${r.tipo?`<span style="font-size:10px;color:var(--text-soft);white-space:nowrap">${r.tipo}</span>`:''}
           <span style="font-size:10px;color:var(--text-soft);white-space:nowrap">${fecha}</span>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-          <span style="font-size:10px;color:var(--text-soft);white-space:nowrap">${series.length} serie${series.length!==1?'s':''}</span>
           ${canEdit?`<span onclick="event.stopPropagation();deleteRodeoFull(${r.id})" title="Eliminar rodeo" style="cursor:pointer;color:var(--red)"><i class="ti ti-trash" style="font-size:13px"></i></span>`:''}
           <span class="exp-h-arrow${open?' open':''}">▼</span>
         </div>
       </div>
       <div class="exp-h-body${open?' open':''}" style="display:${open?'block':'none'};padding:6px 12px">
+        ${r.tipo||r.medialuna?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 4px">${r.tipo?`<span style="background:var(--wood);color:var(--cream);border-radius:10px;padding:2px 10px;font-size:10px;font-weight:700;letter-spacing:0.5px">${r.tipo}</span>`:''}${r.medialuna?`<span style="background:var(--cream);border:1px solid var(--gold);color:var(--wood);border-radius:10px;padding:2px 10px;font-size:10px;font-weight:600">${r.medialuna}</span>`:''}</div>`:''}
         ${seriesHTML||'<div style="color:var(--text-soft);font-size:11px;padding:6px 0">Sin series aún</div>'}
         ${canEdit?`<button onclick="openSerieModal(${r.id},null)" style="height:26px;padding:0 12px;font-size:10px;font-weight:600;border-radius:5px;border:1px solid var(--accent);background:var(--accent-light);color:var(--accent);cursor:pointer;margin:4px 0 8px">+ Agregar serie</button>`:''}
       </div>
