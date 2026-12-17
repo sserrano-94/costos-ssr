@@ -1892,6 +1892,7 @@ async function saveCostEntry(id,parentSid,year,month){
   try{
     await sbFetch('costos?id=eq.'+id,{method:'PATCH',body:JSON.stringify({amount:newAmount,note:newNote||null}),headers:{'Prefer':'return=minimal'}});
     entry.amount=newAmount;entry.note=newNote||null;
+    syncCostEvent('costo_id',id,newAmount,newNote);
     const row=document.getElementById('cr'+id);
     if(row){
       const v=row.querySelector('.cat-val');if(v)v.textContent=clp(newAmount);
@@ -1931,6 +1932,7 @@ async function saveEditedVal(input,origEl,id,parentSid,year,month){
     await sbFetch('costos?id=eq.'+id,{method:'PATCH',body:JSON.stringify({amount:newAmount}),headers:{'Prefer':'return=minimal'}});
     entry.amount=newAmount;
     origEl.textContent=clp(newAmount);
+    syncCostEvent('costo_id',id,newAmount,entry.note);
     // Update totals
     const msid=parentSid+'_m'+month;
     const mt=allEntries.filter(e=>e.horse===entry.horse&&e.year===year&&e.month===month).reduce((s,e)=>s+Number(e.amount),0);
@@ -2000,6 +2002,7 @@ async function delCatEntry(id,parentSid,year,month){
     await sbFetch('costos?id=eq.'+id,{method:'DELETE'});
     allEntries=allEntries.filter(e=>e.id!==id);
     const el=document.getElementById('cr'+id);if(el)el.remove();
+    deleteCostEvents('costo_id',id);
     const msid=parentSid+'_m'+month;
     // Show add row again for this category
     if(entry){
@@ -3156,14 +3159,86 @@ async function okReminder(id){
   }catch(err){toast('Error: '+err.message,'err');}
 }
 
+
+// ===== Fecha de costo + evento en calendario =====
+function askCostDate(year,month,label){
+  return new Promise(resolve=>{
+    const pad=n=>String(n).padStart(2,'0');
+    const now=new Date();
+    const last=new Date(year,month,0).getDate();
+    const def=(now.getFullYear()===year&&now.getMonth()+1===month)?`${year}-${pad(month)}-${pad(now.getDate())}`:`${year}-${pad(month)}-01`;
+    const m=document.createElement('div');
+    m.style.cssText='position:fixed;inset:0;background:rgba(30,20,8,0.45);display:flex;align-items:center;justify-content:center;z-index:10000;padding:14px;box-sizing:border-box';
+    m.innerHTML=`<div style="background:var(--cream);border-radius:12px;overflow:hidden;width:100%;max-width:320px;box-shadow:0 12px 40px rgba(61,43,15,0.35)">
+      <div style="background:var(--wood);padding:12px 16px;font-size:13px;font-weight:700;color:var(--cream)"><i class="ti ti-calendar" style="font-size:14px;vertical-align:-2px"></i> Fecha del gasto</div>
+      <div style="padding:14px 16px">
+        <div style="font-size:11px;color:var(--text-soft);margin-bottom:8px">${label}</div>
+        <input type="date" id="cost-date-inp" value="${def}" min="${year}-${pad(month)}-01" max="${year}-${pad(month)}-${pad(last)}" style="width:100%;height:38px;padding:0 10px;border:1.5px solid var(--gold);border-radius:6px;font-size:14px;box-sizing:border-box;outline:none;background:#fff">
+        <div style="font-size:10px;color:var(--text-soft);margin-top:6px">Quedará registrado en el calendario y en el informe mensual.</div>
+        <div style="display:flex;gap:8px;margin-top:14px">
+          <button id="cost-date-cancel" style="flex:1;height:36px;border-radius:7px;border:1px solid var(--border);background:#fff;color:var(--text-soft);font-size:12px;cursor:pointer">Cancelar</button>
+          <button id="cost-date-ok" style="flex:2;height:36px;border-radius:7px;border:none;background:var(--wood);color:var(--cream);font-size:12px;font-weight:700;cursor:pointer">Guardar</button>
+        </div>
+      </div>
+    </div>`;
+    document.body.appendChild(m);
+    const inp=m.querySelector('#cost-date-inp');
+    setTimeout(()=>inp.focus(),50);
+    const done=v=>{m.remove();resolve(v);};
+    m.querySelector('#cost-date-cancel').onclick=()=>done(null);
+    m.querySelector('#cost-date-ok').onclick=()=>{
+      const v=inp.value;
+      if(!v){toast('Elige una fecha','err');return;}
+      const d=new Date(v+'T12:00:00');
+      if(d.getFullYear()!==year||d.getMonth()+1!==month){toast('La fecha debe ser del mes del gasto','err');return;}
+      done(v);
+    };
+  });
+}
+function costEventDesc(amount,note){return clp(amount)+(note?' · '+note:'');}
+async function addCostEvent({horse,fecha,cat,amount,note,costoId,genId}){
+  try{
+    const body={horse:horse||'GENERAL',fecha,tipo:String(cat||'GASTO').toUpperCase(),descripcion:costEventDesc(amount,note),user_id:currentUser?.id,recordatorio:false};
+    if(costoId)body.costo_id=costoId;
+    if(genId)body.costo_gen_id=genId;
+    const r=await sbFetch('eventos',{method:'POST',body:JSON.stringify(body)});
+    allEvents=[...allEvents,...r];
+    if(typeof renderCalendar==='function')try{renderCalendar();}catch(e){}
+    return true;
+  }catch(e){toast('Gasto guardado, pero no se pudo crear el evento: '+e.message,'err');return false;}
+}
+async function syncCostEvent(field,id,amount,note){
+  const evs=allEvents.filter(e=>e[field]===id);
+  for(const ev of evs){
+    try{
+      const desc=costEventDesc(amount,note);
+      await sbFetch('eventos?id=eq.'+ev.id,{method:'PATCH',body:JSON.stringify({descripcion:desc}),headers:{'Prefer':'return=minimal'}});
+      ev.descripcion=desc;
+    }catch(e){}
+  }
+}
+async function deleteCostEvents(field,id){
+  try{
+    await sbFetch('eventos?'+field+'=eq.'+id,{method:'DELETE'});
+    allEvents=allEvents.filter(e=>e[field]!==id);
+    if(typeof renderCalendar==='function')try{renderCalendar();}catch(e){}
+  }catch(e){}
+}
+
 async function deleteEvent(id){
   const ev0=allEvents.find(e=>e.id===id);
-  if(!await mancosConfirm('¿Eliminar evento?'+(ev0&&ev0.costo_id?' (también se eliminará su costo asociado)':'')))return;
+  if(!await mancosConfirm('¿Eliminar evento?'+(ev0&&(ev0.costo_id||ev0.costo_gen_id)?' (también se eliminará su costo asociado)':'')))return;
   try{
     if(ev0&&ev0.costo_id){
       try{
         await sbFetch('costos?id=eq.'+ev0.costo_id,{method:'DELETE'});
         allEntries=allEntries.filter(c=>c.id!==ev0.costo_id);
+      }catch(e){}
+    }
+    if(ev0&&ev0.costo_gen_id){
+      try{
+        await sbFetch('costos_generales?id=eq.'+ev0.costo_gen_id,{method:'DELETE'});
+        allGenerales=allGenerales.filter(c=>c.id!==ev0.costo_gen_id);
       }catch(e){}
     }
     await sbFetch('eventos?id=eq.'+id,{method:'DELETE'});
@@ -3180,19 +3255,8 @@ async function saveCatEntryWithDate(horse,year,month,cat,cid,parentSid,mnum){
   const note=document.getElementById('note_'+cid).value.trim();
   if(!amount){toast('Ingresa el monto','err');return;}
 
-  // Ask for date if Herraje or Vitaminas
-  const needsDate = cat==='Herraje' || cat==='Vitaminas / Antiparasitario / Hormonas';
-  let eventDate = null;
-  if(needsDate){
-    const rawDate = await mancosPrompt('Fecha para '+cat+' de '+horse+' (DD-MM-AAAA):');
-    if(!rawDate){eventDate=null;}
-    else if(/^\d{2}-\d{2}-\d{4}$/.test(rawDate)){
-      const parts=rawDate.split('-');
-      eventDate=parts[2]+'-'+parts[1]+'-'+parts[0]; // convert to YYYY-MM-DD
-    } else {
-      toast('Formato inválido. Usa DD-MM-AAAA (ej: 08-07-2026)','err');return;
-    }
-  }
+  const eventDate=await askCostDate(year,month,cat+' — '+horse);
+  if(!eventDate)return;
 
   try{
     const res=await sbFetch('costos',{method:'POST',body:JSON.stringify({horse,year,month,cat,amount,note,user_id:currentUser?.id})});
@@ -3200,14 +3264,8 @@ async function saveCatEntryWithDate(horse,year,month,cat,cid,parentSid,mnum){
     document.getElementById('amt_'+cid).value='';
     document.getElementById('note_'+cid).value='';
 
-    // Save event if date provided
-    if(needsDate && eventDate){
-      const evRes=await sbFetch('eventos',{method:'POST',body:JSON.stringify({horse,fecha:eventDate,tipo:cat,descripcion:note||'',user_id:currentUser?.id})});
-      allEvents=[...allEvents,...evRes];
-      toast('✓ Guardado + evento en calendario');
-    } else {
-      toast('✓ Guardado');
-    }
+    await addCostEvent({horse,fecha:eventDate,cat,amount,note,costoId:res[0].id});
+    toast('✓ Guardado + registrado en calendario');
 
     const e=res[0];
     const msid=parentSid+'_m'+month;
@@ -4341,10 +4399,13 @@ async function saveGenModal(){
   const nota=document.getElementById('gen-modal-note').value.trim();
   if(!monto){toast('Ingresa el monto','err');return;}
   const btn=document.getElementById('gen-modal-save-btn');
+  const eventDate=await askCostDate(year,month,cat+' — gasto general');
+  if(!eventDate)return;
   btn.textContent='Guardando...';btn.disabled=true;
   try{
     const res=await sbFetch('costos_generales',{method:'POST',body:JSON.stringify({year,month,categoria:cat,monto,nota,user_id:currentUser?.id})});
     allGenerales=[...allGenerales,...res];
+    await addCostEvent({horse:'GENERAL',fecha:eventDate,cat,amount:monto,note:nota,genId:res[0].id});
     const e=res[0];
     const rowsEl=document.getElementById('grows'+msid);
     if(rowsEl){
@@ -4382,6 +4443,7 @@ function editGenVal(el,id,msid,year,month){
     try{
       await sbFetch('costos_generales?id=eq.'+id,{method:'PATCH',body:JSON.stringify({monto:newMonto}),headers:{'Prefer':'return=minimal'}});
       entry.monto=newMonto;el.textContent=clp(newMonto);
+      syncCostEvent('costo_gen_id',id,newMonto,entry.nota);
       const mt=allGenerales.filter(e=>e.year===year&&e.month===month).reduce((s,e)=>s+Number(e.monto),0);
       const mtEl=document.getElementById('emt'+msid);if(mtEl)mtEl.textContent=clp(mt);
       toast('✓ Actualizado');
@@ -4398,6 +4460,7 @@ async function delGenEntry(id,msid,year,month){
   try{
     await sbFetch('costos_generales?id=eq.'+id,{method:'DELETE'});
     allGenerales=allGenerales.filter(e=>e.id!==id);
+    deleteCostEvents('costo_gen_id',id);
     const el=document.getElementById('gcr'+id);if(el)el.remove();
     const mt=allGenerales.filter(e=>e.year===year&&e.month===month).reduce((s,e)=>s+Number(e.monto),0);
     const mtEl=document.getElementById('emt'+msid);if(mtEl)mtEl.textContent=mt?clp(mt):'$0';
@@ -4439,26 +4502,13 @@ async function saveModalCost(){
   if(!amount){toast('Ingresa el monto','err');return;}
   const btn=document.getElementById('modal-save-btn');
   btn.textContent='Guardando...';btn.disabled=true;
-  // Check if needs date
-  const needsDate=cat==='Herraje'||cat==='Vitaminas / Antiparasitario / Hormonas';
-  let eventDate=null;
-  if(needsDate){
-    const rawDate=await mancosPrompt('Fecha para '+cat+' de '+horse+' (DD-MM-AAAA):');
-    if(rawDate){
-      if(/^\d{2}-\d{2}-\d{4}$/.test(rawDate)){
-        const parts=rawDate.split('-');
-        eventDate=parts[2]+'-'+parts[1]+'-'+parts[0];
-      }else{toast('Formato inválido. Usa DD-MM-AAAA','err');btn.textContent='Guardar';btn.disabled=false;return;}
-    }
-  }
+  const eventDate=await askCostDate(year,month,cat+' — '+horse);
+  if(!eventDate){btn.textContent='Guardar';btn.disabled=false;return;}
   try{
     const res=await sbFetch('costos',{method:'POST',body:JSON.stringify({horse,year,month,cat,amount,note,user_id:currentUser?.id})});
     allEntries=[...res,...allEntries];
-    if(needsDate&&eventDate){
-      const evRes=await sbFetch('eventos',{method:'POST',body:JSON.stringify({horse,fecha:eventDate,tipo:cat,descripcion:note||'',user_id:currentUser?.id})});
-      allEvents=[...allEvents,...evRes];
-      toast('✓ Guardado + evento en calendario');
-    }else{toast('✓ Guardado');}
+    await addCostEvent({horse,fecha:eventDate,cat,amount,note,costoId:res[0].id});
+    toast('✓ Guardado + registrado en calendario');
     const e=res[0];
     const msid=parentSid+'_m'+month;
     const rowsEl=document.getElementById('erows'+msid);
@@ -4784,7 +4834,7 @@ function generarPDF(year,month){
       doc.text(new Date(ev.fecha+'T12:00:00').toLocaleDateString('es-CL'),ML+2,y);
       doc.text(ev.horse.substring(0,16),ML+30,y);
       doc.text(ev.tipo.substring(0,18),ML+72,y);
-      doc.text((ev.descripcion||'').substring(0,24),ML+112,y);
+      doc.text((ev.descripcion||'').substring(0,34),ML+112,y);
       y+=5.4;
     });
     y+=3;
