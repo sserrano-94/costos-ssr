@@ -4853,9 +4853,12 @@ function generarPDF(year,month){
     if(e.rodeo_id||String(e.tipo||'').toUpperCase()==='RODEO'){
       const rod=allRodeos.find(r=>r.id===e.rodeo_id)||allRodeos.find(r=>r.nombre===e.horse&&r.fecha===e.fecha);
       // costo total del rodeo: solo en su primer día (para no duplicar en rodeos de 2 días)
-      let rv=null;
-      if(rod&&rod.fecha===e.fecha){rv=allRodeosCostos.filter(k=>k.rodeo_id===rod.id).reduce((s,k)=>s+Number(k.monto),0)||null;}
-      rowsMes.push({fecha:e.fecha,horse:'—',tipo:'RODEO',det:(e.horse||'')+(e.descripcion?' · '+e.descripcion:''),valor:rv});
+      const rkey=rod?'r'+rod.id:'n'+(e.horse||'');
+      if(rowsMes.some(x=>x.rkey===rkey))return; // rodeo de 2 días: una sola fila
+      const rv=rod?(allRodeosCostos.filter(k=>k.rodeo_id===rod.id).reduce((s,k)=>s+Number(k.monto),0)||null):null;
+      const f1=rod?rod.fecha:e.fecha, f2=rod&&rod.fecha_fin?rod.fecha_fin:null;
+      const med=rod?rod.medialuna:String(e.descripcion||'').replace(/\s*—\s*DÍA 2$/,'');
+      rowsMes.push({rkey,fecha:f1,fechaFin:f2,horse:'—',tipo:'RODEO',det:(rod?rod.nombre:(e.horse||''))+(med?' · '+med:''),valor:rv});
       return;
     }
     rowsMes.push({fecha:e.fecha,horse:e.horse||'',tipo:e.tipo||'',det,valor});
@@ -4877,7 +4880,15 @@ function generarPDF(year,month){
     rowsMes.forEach((r,i)=>{
       checkY(6);
       if(i%2===1){doc.setFillColor(250,247,240);doc.rect(ML,y-3.6,CW,5.4,'F');}
-      doc.text(r.fecha?new Date(r.fecha+'T12:00:00').toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit'}):'s/f',ML+2,y);
+      const dd=f=>new Date(f+'T12:00:00');
+      const p2=n=>String(n).padStart(2,'0');
+      let ftxt='s/f';
+      if(r.fecha){
+        const a=dd(r.fecha);
+        if(r.fechaFin){const b=dd(r.fechaFin);ftxt=a.getMonth()===b.getMonth()?p2(a.getDate())+'-'+p2(b.getDate())+'/'+p2(a.getMonth()+1):p2(a.getDate())+'/'+p2(a.getMonth()+1)+'-'+p2(b.getDate())+'/'+p2(b.getMonth()+1);}
+        else ftxt=p2(a.getDate())+'/'+p2(a.getMonth()+1);
+      }
+      doc.text(ftxt,ML+2,y);
       doc.text(String(r.horse).substring(0,17),ML+24,y);
       doc.text(String(r.tipo).substring(0,22),ML+60,y);
       doc.text(String(r.det).substring(0,30),ML+104,y);
