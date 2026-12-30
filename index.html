@@ -424,6 +424,11 @@ select:focus,input:focus{border-color:var(--accent)}
       <div class="section-header" style="margin-bottom:0"><h2>Calendario</h2><p>Herrajes, vitaminas y eventos por caballo</p></div>
       <button onclick="toggleAddEvent()" id="btn-add-event" style="height:32px;padding:0 16px;font-size:12px;font-weight:500;border-radius:6px;border:1px solid var(--accent);background:var(--accent-light);color:var(--accent);cursor:pointer;flex-shrink:0">+ Agregar evento</button>
     </div>
+    <div style="display:flex;gap:8px;margin-bottom:16px">
+      <button id="cal-subtab-mio" onclick="showCalSub('mio')" class="cab-subtab active-sub" style="height:32px;padding:0 18px;font-size:12px;font-weight:700;border-radius:20px;border:1.5px solid var(--wood);cursor:pointer"><i class="ti ti-calendar" style="font-size:13px;vertical-align:-2px"></i> Mi calendario</button>
+      <button id="cal-subtab-rodeos" onclick="showCalSub('rodeos')" class="cab-subtab" style="height:32px;padding:0 18px;font-size:12px;font-weight:700;border-radius:20px;border:1.5px solid var(--wood);cursor:pointer"><i class="ti ti-trophy" style="font-size:13px;vertical-align:-2px"></i> Calendario de rodeos</button>
+    </div>
+    <div id="cal-sub-mio">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px">
       <div style="display:flex;align-items:center;gap:8px">
         <button onclick="prevMonth()" style="width:28px;height:28px;border:1px solid var(--border);border-radius:6px;background:var(--surface);cursor:pointer;font-size:13px">‹</button>
@@ -487,6 +492,8 @@ select:focus,input:focus{border-color:var(--accent)}
         </div>
       </div>
     </div>
+    </div>
+    <div id="cal-sub-rodeos" style="display:none"></div>
   </div>
 
   
@@ -2812,6 +2819,69 @@ async function bulkApplyHorses(){
 function toggleAddHorse(){
   const card=document.getElementById('add-horse-card');
   card.style.display=card.style.display==='none'?'block':'none';
+}
+
+
+// ===== CALENDARIO DE RODEOS (caballoyrodeo.cl vía /api/calendario-rodeos) =====
+let calRodData=null, calRodLoading=false, calRodError='', calRodOpen=new Set();
+function showCalSub(which){
+  document.getElementById('cal-sub-mio').style.display=which==='mio'?'':'none';
+  document.getElementById('cal-sub-rodeos').style.display=which==='rodeos'?'':'none';
+  document.getElementById('cal-subtab-mio').classList.toggle('active-sub',which==='mio');
+  document.getElementById('cal-subtab-rodeos').classList.toggle('active-sub',which==='rodeos');
+  const b=document.getElementById('btn-add-event');if(b)b.style.display=which==='mio'?'':'none';
+  if(which==='rodeos'){if(!calRodData&&!calRodLoading)loadCalRodeos();else renderCalRodeos();}
+}
+async function loadCalRodeos(){
+  calRodLoading=true;calRodError='';renderCalRodeos();
+  try{
+    const r=await fetch('/api/calendario-rodeos');
+    const d=await r.json();
+    if(!r.ok||d.error)throw new Error(d.error||('Error '+r.status));
+    calRodData=d;
+  }catch(e){calRodError=e.message||String(e);}
+  calRodLoading=false;renderCalRodeos();
+}
+function calRodToggle(i){if(calRodOpen.has(i))calRodOpen.delete(i);else calRodOpen.add(i);renderCalRodeos();}
+function renderCalRodeos(){
+  const box=document.getElementById('cal-sub-rodeos');if(!box)return;
+  if(calRodLoading){box.innerHTML='<div class="empty" style="padding:30px;text-align:center;color:var(--text-soft)"><span class="spinner"></span> Cargando calendario de rodeos...</div>';return;}
+  if(calRodError){box.innerHTML=`<div style="padding:24px;text-align:center;color:var(--text-soft);font-size:12px">No se pudo cargar el calendario de rodeos.<br><span style="font-size:10px">${calRodError}</span><br><button onclick="loadCalRodeos()" style="margin-top:10px;height:28px;padding:0 14px;border-radius:6px;border:1px solid var(--wood);background:#fff;color:var(--wood);cursor:pointer;font-size:11px;font-weight:600">Reintentar</button></div>`;return;}
+  const rs=(calRodData&&calRodData.rodeos)||[];
+  if(!rs.length){box.innerHTML='<div class="empty" style="padding:30px;text-align:center;color:var(--text-soft)">No hay rodeos publicados por ahora.</div>';return;}
+  const DIAS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const tc=s=>String(s||'').toLowerCase().replace(/(^|\s|-)(\S)/g,(m,a,b)=>a+b.toUpperCase());
+  let html='',lastF='';
+  rs.forEach((r,i)=>{
+    if(r.fecha!==lastF){
+      const d=new Date(r.fecha+'T12:00:00');
+      html+=`<div style="font-size:11px;font-weight:800;color:var(--wood);text-transform:uppercase;letter-spacing:1px;margin:${lastF?'16px':'0'} 0 6px;padding-bottom:4px;border-bottom:2px solid var(--gold)">${isNaN(d)?r.fecha:DIAS[d.getDay()]+' '+d.getDate()+' de '+MES[d.getMonth()]}</div>`;
+      lastF=r.fecha;
+    }
+    const open=calRodOpen.has(i);
+    const club=r.club||r.medialuna||'—';
+    const tel=(r.telefono||'').replace(/[^\d]/g,'');
+    const telHref=tel?('tel:+56'+tel):'';
+    html+=`<div style="border:1.5px solid var(--gold);border-radius:8px;background:#fff;margin-bottom:6px;overflow:hidden">
+      <div onclick="calRodToggle(${i})" style="cursor:pointer;display:flex;align-items:center;gap:8px;padding:8px 10px">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12.5px;font-weight:800;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${club.toUpperCase()}</div>
+          <div style="font-size:10.5px;color:var(--text-soft);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${tc(r.asociacion)} · ${r.categoria||''}</div>
+        </div>
+        <span style="font-size:10px;color:var(--wood);transition:transform .2s;${open?'transform:rotate(180deg)':''}">▼</span>
+      </div>
+      ${open?`<div style="padding:8px 12px 10px;border-top:1px dashed var(--gold);background:var(--cream);font-size:11.5px;color:var(--ink);line-height:1.9">
+        <div><i class="ti ti-clock" style="color:var(--wood);font-size:12px;vertical-align:-2px"></i> <b>Hora de inicio:</b> ${r.hora||'—'}</div>
+        <div><i class="ti ti-flag" style="color:var(--wood);font-size:12px;vertical-align:-2px"></i> <b>Serie de inicio:</b> ${r.serie_inicio||'—'}</div>
+        ${r.medialuna?`<div><i class="ti ti-map-pin" style="color:var(--wood);font-size:12px;vertical-align:-2px"></i> <b>Medialuna:</b> ${tc(r.medialuna)}</div>`:''}
+        <div><i class="ti ti-phone" style="color:var(--wood);font-size:12px;vertical-align:-2px"></i> <b>Teléfono:</b> ${telHref?`<a href="${telHref}" style="color:#2b5fa6">+56 ${r.telefono.replace(/\s*-\s*/,' ')}</a>`:'—'}</div>
+        <div style="word-break:break-all"><i class="ti ti-mail" style="color:var(--wood);font-size:12px;vertical-align:-2px"></i> <b>Correo:</b> ${r.email?`<a href="mailto:${r.email}" style="color:#2b5fa6">${r.email}</a>`:'—'}</div>
+      </div>`:''}
+    </div>`;
+  });
+  const src=`<div style="font-size:10px;color:var(--text-soft);margin-bottom:10px">Fuente: caballoyrodeo.cl${calRodData.actualizado?' · actualizado el '+calRodData.actualizado:''}</div>`;
+  box.innerHTML=src+html;
 }
 
 function showTab(name){
